@@ -63,24 +63,23 @@ class SchoolController extends Controller
      */
     public function show(School $school): JsonResponse
     {
-        // Load relationships and counts in one go for efficiency
+        // Load relationships
         $school->load(['photos']);
 
+        // Return only safe fields for public display
         $approvedReviews = $school->reviews()
-            ->with('user:id,name') // Include user name for the review card
             ->where('status', 'approved')
+            ->select('id', 'school_id', 'overall_rating', 'comment', 'created_at')
             ->latest()
             ->get();
 
-        $avg = $school->reviews()
-            ->where('status', 'approved')
-            ->avg('overall_rating');
+        // Calculate average rating from approved reviews
+        $avg = $approvedReviews->avg('overall_rating');
 
-        // ✅ RETURN JSON FOR REACT
         return response()->json([
             'school' => $school,
             'approvedReviews' => $approvedReviews,
-            'avgRating' => round((float)$avg, 1), // Format to 1 decimal place
+            'avgRating' => round((float)$avg, 1),
         ]);
     }
 }
