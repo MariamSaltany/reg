@@ -5,8 +5,8 @@ namespace App\Http\Controllers\SchoolAdmin;
 use App\Http\Controllers\Controller;
 use App\Models\SchoolPhoto;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Storage;
 
 class SchoolPhotoController extends Controller
 {
@@ -17,14 +17,14 @@ class SchoolPhotoController extends Controller
     {
         $school = auth()->user()->adminSchool;
 
-        if (!$school) {
+        if (! $school) {
             return response()->json(['message' => 'No school assigned.'], 403);
         }
 
         $photos = $school->photos()->latest()->get();
 
         return response()->json([
-            'photos' => $photos
+            'photos' => $photos,
         ]);
     }
 
@@ -35,7 +35,7 @@ class SchoolPhotoController extends Controller
     {
         $school = auth()->user()->adminSchool;
 
-        if (!$school) {
+        if (! $school) {
             return response()->json(['message' => 'Unauthorized.'], 403);
         }
 
@@ -50,7 +50,7 @@ class SchoolPhotoController extends Controller
             $path = $file->store("schools/{$school->id}/photos", 'public');
 
             $photo = $school->photos()->create([
-                'path' => $path, // Make sure your DB column is 'path'
+                'file_path' => $path,
             ]);
 
             $savedPhotos[] = $photo;
@@ -58,7 +58,7 @@ class SchoolPhotoController extends Controller
 
         return response()->json([
             'message' => __('Photos uploaded successfully.'),
-            'photos' => $savedPhotos
+            'photos'  => $savedPhotos,
         ], 201);
     }
 
@@ -69,18 +69,18 @@ class SchoolPhotoController extends Controller
     {
         $school = auth()->user()->adminSchool;
 
-        if (!$school || $photo->school_id !== $school->id) {
+        if (! $school || $photo->school_id !== $school->id) {
             return response()->json(['message' => 'Unauthorized.'], 403);
         }
 
-        if ($photo->path && Storage::disk('public')->exists($photo->path)) {
-            Storage::disk('public')->delete($photo->path);
+        if ($photo->file_path && Storage::disk('public')->exists($photo->file_path)) {
+            Storage::disk('public')->delete($photo->file_path);
         }
 
         $photo->delete();
 
         return response()->json([
-            'message' => __('Photo deleted successfully.')
+            'message' => __('Photo deleted successfully.'),
         ]);
     }
 }

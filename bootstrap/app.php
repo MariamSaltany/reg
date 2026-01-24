@@ -13,24 +13,17 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware) {
 
-        // 1. DISABLE Sanctum's cookie-based authentication for development
-        // $middleware->statefulApi();
+        // Do NOT use custom CorsMiddleware (use config/cors.php instead)
 
-        // 2. Add CORS middleware for API routes
-        $middleware->api(prepend: [
-            \App\Http\Middleware\CorsMiddleware::class,
-        ]);
-
-        // 3. Ensures every request (API & Web) sets the correct language (AR/EN)
+        // Set locale for every request
         $middleware->append(\App\Http\Middleware\SetLocale::class);
 
-        // 4. Registers your custom "role" middleware so you can use it in routes
+        // Registers your custom "role" middleware so you can use it in routes
         $middleware->alias([
             'role' => \App\Http\Middleware\RoleMiddleware::class,
         ]);
 
-        // 5. Optional: If you face CSRF issues during development,
-        // you can ensure React is trusted here.
+        // API is token-based, so exclude api routes from CSRF checks
         $middleware->validateCsrfTokens(except: [
             'api/*',
         ]);
