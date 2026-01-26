@@ -24,11 +24,7 @@ class AuthenticatedSessionController extends Controller
             return response()->json(['message' => 'Invalid email or password.'], 401);
         }
 
-<<<<<<< HEAD
         // Generate the token for the React Frontend to store
-=======
-        // ✅ Token only (no session needed)
->>>>>>> 7ea6e2bd3bc0697fe84c021907c2b8bc7f7a4002
         $token = $user->createToken('auth_token')->plainTextToken;
 
         return response()->json([
@@ -43,12 +39,7 @@ class AuthenticatedSessionController extends Controller
      */
     public function destroy(Request $request)
     {
-<<<<<<< HEAD
-        $request->user()->currentAccessToken()->delete();
-
-        return response()->json(['message' => 'Logged out']);
-=======
-        // ✅ Delete ONLY the token used in this request (Bearer token)
+        // Delete ONLY the token used in this request (Bearer token)
         if ($request->user() && $request->user()->currentAccessToken()) {
             $request->user()->currentAccessToken()->delete();
         }
@@ -56,6 +47,5 @@ class AuthenticatedSessionController extends Controller
         return response()->json([
             'message' => 'Logged out successfully.',
         ]);
->>>>>>> 7ea6e2bd3bc0697fe84c021907c2b8bc7f7a4002
     }
 }

@@ -6,31 +6,18 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
-<<<<<<< HEAD
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Spatie\MediaLibrary\HasMedia;
-use Spatie\MediaLibrary\InteractsWithMedia;// Added for URL generation
+use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
-=======
->>>>>>> 7ea6e2bd3bc0697fe84c021907c2b8bc7f7a4002
-
 
 class School extends Model implements HasMedia
 {
-<<<<<<< HEAD
     use InteractsWithMedia;
-    // ✅ 1. Tell Laravel to always include the 'logo' and 'avg_rating' in JSON
-    // protected $appends = ['logo'];
-=======
-    // ✅ Always include logo (full URL) in JSON responses
-    protected $appends = ['logo'];
->>>>>>> 7ea6e2bd3bc0697fe84c021907c2b8bc7f7a4002
 
     protected $fillable = [
         'name',
         'slug',
-        'logo_path',
         'email',
         'phone',
         'address',
@@ -44,17 +31,14 @@ class School extends Model implements HasMedia
         'admin_user_id',
     ];
 
-<<<<<<< HEAD
-
-public function registerMediaCollections(): void
+    public function registerMediaCollections(): void
     {
         $this->addMediaCollection('logo')
-            ->singleFile() 
-            ->useFallbackUrl(asset('https://unsplash.com/photos/a-classroom-filled-with-desks-and-chairs-next-to-a-large-window-MT4WtqNuFkE'));
+            ->singleFile()
+            ->useFallbackUrl(asset('images/default-school-logo.png'));
 
         $this->addMediaCollection('photos');
     }
-
 
     public function registerMediaConversions(Media $media = null): void
     {
@@ -62,42 +46,23 @@ public function registerMediaCollections(): void
             ->width(300)
             ->height(300)
             ->sharpen(10)
-            ->nonQueued(); 
+            ->nonQueued();
     }
-
 
     public function getLogoAttribute(): string
     {
         return $this->getFirstMediaUrl('logo') ?: asset('images/default-school-logo.png');
-=======
-    /**
-     * ✅ Logo accessor
-     */
-    public function getLogoAttribute(): string
-    {
-        if ($this->logo_path) {
-            return asset('storage/' . $this->logo_path);
-        }
-
-        return asset('images/default-school-logo.png');
->>>>>>> 7ea6e2bd3bc0697fe84c021907c2b8bc7f7a4002
     }
 
     /**
-     * ✅ IMPORTANT:
-     * We DO NOT override getRouteKeyName() anymore.
-     *
-     * Public routes already use {school:slug} explicitly:
-     * /schools/{school:slug}
-     *
-     * Admin routes should use ID so CRUD works correctly.
+     * Use slug for route model binding on public routes
      */
-<<<<<<< HEAD
     public function getRouteKeyName(): string
     {
         return 'slug';
     }
-protected static function boot()
+
+    protected static function boot()
     {
         parent::boot();
 
@@ -107,8 +72,6 @@ protected static function boot()
             }
         });
     }
-=======
->>>>>>> 7ea6e2bd3bc0697fe84c021907c2b8bc7f7a4002
 
     public function admin(): BelongsTo
     {
