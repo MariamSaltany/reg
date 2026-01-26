@@ -15,7 +15,7 @@ class SchoolController extends Controller
     public function index(Request $request): JsonResponse
     {
         $schools = School::query()
-            ->with(['media'])
+            ->with(['media']) 
             ->when($request->filled('q'), function ($q) use ($request) {
                 $q->where('name', 'like', '%' . $request->q . '%');
             })
@@ -31,7 +31,7 @@ class SchoolController extends Controller
                 'area'     => $school->area,
                 'category' => $school->category,
                 'level'    => $school->level,
-                'logo'     => $school->logo,
+                'logo'     => $school->logo, 
             ]);
 
         $filters = [
@@ -73,6 +73,7 @@ class SchoolController extends Controller
                     'id' => $media->id,
                     'url' => $media->getUrl(),
                     'thumb' => $media->getUrl('thumb'),
+                    'name' => $media->file_name,
                 ]),
             ],
             'approvedReviews' => $school->reviews,

@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\School;
-use App\Models\SchoolPhoto;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
@@ -14,23 +13,28 @@ use Illuminate\Support\Str;
 class SchoolManagementController extends Controller
 {
     /**
-     * List schools (paginated) with admin relation
+     * Display a listing of schools.
+     * React will fetch this to show in a Table.
      */
      public function index(): JsonResponse
     {
         $schools = School::with(['admin', 'media'])
-            ->latest()
-            ->paginate(15)
-            ->through(fn($school) => [
-                'id' => $school->id,
-                'name' => $school->name,
-                'slug' => $school->slug,
-                'area' => $school->area,
-                'logo' => $school->logo,
-                'admin' => $school->admin ? $school->admin->name : 'Unassigned',
-                'created_at' => $school->created_at->format('Y-m-d'),
-            ]);
-
+                ->latest()
+                ->paginate(15)
+                ->through(fn($school) => [
+                    'id' => $school->id,
+                    'name' => $school->name,
+                    'slug' => $school->slug,
+                    'area' => $school->area,
+                    'level' => $school->level,
+                    'logo' => $school->logo, 
+                    'admin' => $school->admin ? [
+                        'id' => $school->admin->id,
+                        'name' => $school->admin->name,
+                        'email' => $school->admin->email,
+                    ] : null,
+                    'created_at' => $school->created_at->format('Y-m-d'),
+                ]);
         return response()->json($schools);
     }
 
@@ -67,16 +71,21 @@ class SchoolManagementController extends Controller
 
         return response()->json([
             'message' => __('School created with gallery.'),
-            'school' => $school->load('media')
+            'school' => $school->load(['media', 'admin']) 
+
         ], 201);
     }
 
     /**
      * Show school with full gallery.
      */
-    public function show(School $school): JsonResponse
+    public function show($slug): JsonResponse
     {
-        $school->load(['admin', 'media']);
+        $school = School::with(['admin', 'media'])->where('slug', $slug)->first();
+
+        if (!$school) {
+            return response()->json(['message' => 'School not found. It may have been deleted.'], 404);
+        }
 
         return response()->json([
             'school' => $school,
@@ -93,63 +102,47 @@ class SchoolManagementController extends Controller
     /**
      * Update school details, logo, and add new photos to gallery.
      */
-    public function update(Request $request, School $school): JsonResponse
-    {
-        $data = $request->validate([
-            'name'        => ['required', 'string', 'max:255'],
-            'area'        => ['required', 'string', 'max:255'],
-            'category'    => ['required', 'string', 'max:255'],
-            'level'       => ['required', 'string', 'max:255'],
-            'gender_type' => ['required', 'in:boys,girls,mixed'],
-            'email'       => ['nullable', 'email', 'max:255'],
-            'phone'       => ['nullable', 'string', 'max:20'],
-            'address'     => ['nullable', 'string', 'max:255'],
-            'president_name' => ['nullable', 'string', 'max:255'],
-            'fees_range'  => ['nullable', 'string', 'max:255'],
-            'curriculum'  => ['nullable', 'string', 'max:255'],
-            'logo'        => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
-            'photos'      => ['nullable', 'array'],
-            'photos.*'    => ['image', 'mimes:jpeg,png,jpg,webp', 'max:5120'],
-        ]);
+public function update(Request $request, School $school): JsonResponse
+{
+    $data = $request->validate([
+        'name'          => ['required', 'string', 'max:255'],
+        'area'          => ['required', 'string'],
+        'category'      => ['required', 'string', 'max:255'],
+        'level'         => ['required', 'string', 'max:255'],
+        'gender_type'   => ['required', 'in:boys,girls,mixed'],
+        'logo'          => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
+        'photos'        => ['nullable', 'array'],
+        'photos.*'      => ['image', 'mimes:jpeg,png,jpg,webp', 'max:5120'],
+        'delete_photos' => ['nullable', 'array'], 
+    ]);
 
-        if ($data['name'] !== $school->name) {
-            $data['slug'] = $this->generateUniqueSlug($data['name']);
-        }
-
-        $school->update($data);
-
-        if ($request->hasFile('logo')) {
-            $school->clearMediaCollection('logo');
-            $school->addMediaFromRequest('logo')->toMediaCollection('logo');
-        }
-
-        if ($request->file('photos')) {
-            $school->clearMediaCollection('photos');
-            foreach ($request->file('photos') as $file) {
-                $school->addMedia($file)->toMediaCollection('photos');
-            }
-        }
-
-        return response()->json([
-            'message' => __('School updated.'),
-            'school' => $school->fresh('media')
-        ]);
+    if ($data['name'] !== $school->name) {
+        $data['slug'] = $this->generateUniqueSlug($data['name']);
     }
 
-    /**
-     * Delete a school and all its associated data.
-     */
-    public function destroy(School $school): JsonResponse
-    {
-        $schoolName = $school->name;
+    $school->update($data);
 
-        // Delete the school (reviews will cascade delete due to foreign key constraint)
-        $school->delete();
-
-        return response()->json([
-            'message' => __('School ":name" and all associated data deleted successfully.', ['name' => $schoolName])
-        ]);
+    if ($request->hasFile('logo')) {
+        $school->clearMediaCollection('logo');
+        $school->addMediaFromRequest('logo')->toMediaCollection('logo');
     }
+
+    if ($request->has('delete_photos')) {
+        $school->media()->whereIn('id', $request->delete_photos)->delete();
+    }
+
+    if ($request->hasFile('photos')) {
+        foreach ($request->file('photos') as $file) {
+            $school->addMedia($file)->toMediaCollection('photos');
+        }
+    }
+
+    return response()->json([
+        'message' => __('School updated.'),
+        'school' => $school->load(['media', 'admin']) 
+    ]);
+}
+
 
     private function generateUniqueSlug(string $name): string
     {
@@ -208,18 +201,7 @@ class SchoolManagementController extends Controller
      */
     public function schoolAdmins(): JsonResponse
     {
-        $admins = User::where('role', 'school_admin')
-            ->with('adminSchool:id,name')
-            ->select('id', 'name', 'email')
-            ->get()
-            ->map(function ($admin) {
-                return [
-                    'id' => $admin->id,
-                    'name' => $admin->name,
-                    'email' => $admin->email,
-                    'adminSchool' => $admin->adminSchool,
-                ];
-            });
+        $admins = User::where('role', 'school_admin')->select('id', 'name', 'email')->get();
 
         return response()->json(['admins' => $admins]);
     }

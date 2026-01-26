@@ -61,6 +61,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // School Management
         Route::apiResource('schools', SchoolManagementController::class);
+        Route::get('schools/{slug}', [SchoolManagementController::class, 'show'])->name('schools.show');
         Route::post('/schools/{school}/assign-admin', [SchoolManagementController::class, 'assignAdmin']);
         Route::get('/school-admins', [SchoolManagementController::class, 'schoolAdmins']);
     });

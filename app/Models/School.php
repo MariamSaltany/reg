@@ -6,18 +6,21 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Storage; 
 use Spatie\MediaLibrary\HasMedia;
-use Spatie\MediaLibrary\InteractsWithMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;// Added for URL generation
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class School extends Model implements HasMedia
 {
     use InteractsWithMedia;
+    // ✅ 1. Tell Laravel to always include the 'logo' and 'avg_rating' in JSON
+    // protected $appends = ['logo'];
 
     protected $fillable = [
         'name',
         'slug',
+        'logo_path',
         'email',
         'phone',
         'address',
@@ -31,14 +34,16 @@ class School extends Model implements HasMedia
         'admin_user_id',
     ];
 
-    public function registerMediaCollections(): void
+
+public function registerMediaCollections(): void
     {
         $this->addMediaCollection('logo')
-            ->singleFile()
-            ->useFallbackUrl(asset('images/default-school-logo.png'));
+            ->singleFile() 
+            ->useFallbackUrl(asset('https://unsplash.com/photos/a-classroom-filled-with-desks-and-chairs-next-to-a-large-window-MT4WtqNuFkE'));
 
         $this->addMediaCollection('photos');
     }
+
 
     public function registerMediaConversions(Media $media = null): void
     {
@@ -46,8 +51,9 @@ class School extends Model implements HasMedia
             ->width(300)
             ->height(300)
             ->sharpen(10)
-            ->nonQueued();
+            ->nonQueued(); 
     }
+
 
     public function getLogoAttribute(): string
     {
@@ -55,37 +61,36 @@ class School extends Model implements HasMedia
     }
 
     /**
-     * Use slug for route model binding on public routes
+     * Use slug for route model binding
      */
     public function getRouteKeyName(): string
     {
         return 'slug';
     }
 
-    protected static function boot()
-    {
-        parent::boot();
-
-        static::creating(function ($school) {
-            if (empty($school->slug)) {
-                $school->slug = Str::slug($school->name);
-            }
-        });
-    }
-
+    /**
+     * School admin (User)
+     */
     public function admin(): BelongsTo
     {
         return $this->belongsTo(User::class, 'admin_user_id');
     }
 
+    /**
+     * All reviews for this school
+     */
     public function reviews(): HasMany
     {
         return $this->hasMany(Review::class);
     }
 
+    /**
+     * Approved reviews only
+     */
     public function approvedReviews(): HasMany
     {
-        return $this->hasMany(Review::class)->where('status', 'approved');
+        return $this->hasMany(Review::class)
+            ->where('status', 'approved');
     }
 
     public function photos(): HasMany
@@ -93,6 +98,9 @@ class School extends Model implements HasMedia
         return $this->hasMany(SchoolPhoto::class);
     }
 
+    /**
+     * Parents who reviewed this school
+     */
     public function reviewers(): HasManyThrough
     {
         return $this->hasManyThrough(
