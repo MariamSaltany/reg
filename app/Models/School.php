@@ -6,10 +6,16 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
-use Illuminate\Support\Facades\Storage; // Added for URL generation
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;// Added for URL generation
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
-class School extends Model
+
+class School extends Model implements HasMedia
 {
+    use InteractsWithMedia;
     // ✅ 1. Tell Laravel to always include the 'logo' and 'avg_rating' in JSON
     // protected $appends = ['logo'];
 
@@ -30,18 +36,30 @@ class School extends Model
         'admin_user_id',
     ];
 
-    /**
-     * ✅ 2. The "Logo Bridge" for React
-     * This creates a $school->logo property that returns a full URL.
-     */
+
+public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection('logo')
+            ->singleFile() 
+            ->useFallbackUrl(asset('https://unsplash.com/photos/a-classroom-filled-with-desks-and-chairs-next-to-a-large-window-MT4WtqNuFkE'));
+
+        $this->addMediaCollection('photos');
+    }
+
+
+    public function registerMediaConversions(Media $media = null): void
+    {
+        $this->addMediaConversion('thumb')
+            ->width(300)
+            ->height(300)
+            ->sharpen(10)
+            ->nonQueued(); 
+    }
+
+
     public function getLogoAttribute(): string
     {
-        if ($this->logo_path) {
-            return asset('storage/' . $this->logo_path);
-        }
-
-        // Return a placeholder if no logo exists
-        return asset('images/default-school-logo.png');
+        return $this->getFirstMediaUrl('logo') ?: asset('images/default-school-logo.png');
     }
 
     /**
@@ -50,6 +68,16 @@ class School extends Model
     public function getRouteKeyName(): string
     {
         return 'slug';
+    }
+protected static function boot()
+    {
+        parent::boot();
+
+        static::creating(function ($school) {
+            if (empty($school->slug)) {
+                $school->slug = Str::slug($school->name);
+            }
+        });
     }
 
     /**

@@ -62,4 +62,17 @@ class ReviewApprovalController extends Controller
         $school = auth()->user()->adminSchool;
         abort_unless($school && (int) $review->school_id === (int) $school->id, 403);
     }
+
+    public function published(): JsonResponse
+    {
+        $school = auth()->user()->adminSchool;
+        abort_unless($school, 403);
+
+        $reviews = Review::with(['user'])
+            ->where('school_id', $school->id)
+            ->where('status', 'approved')
+            ->latest()->get();
+
+        return response()->json($reviews);
+    }
 }

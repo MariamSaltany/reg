@@ -3,10 +3,9 @@
 namespace App\Http\Controllers\SchoolAdmin;
 
 use App\Http\Controllers\Controller;
-use App\Models\SchoolPhoto;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\JsonResponse;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class SchoolPhotoController extends Controller
 {
@@ -21,11 +20,15 @@ class SchoolPhotoController extends Controller
             return response()->json(['message' => 'No school assigned.'], 403);
         }
 
-        $photos = $school->photos()->latest()->get();
-
-        return response()->json([
-            'photos' => $photos
+        $photos = $school->getMedia('photos')->map(fn($media) => [
+            'id'   => $media->id,
+            'url'  => $media->getUrl(),
+            'thumb'=> $media->getUrl('thumb'), 
+            'name' => $media->file_name,
+            'size' => $media->human_readable_size,
         ]);
+
+        return response()->json(['photos' => $photos]);
     }
 
     /**
@@ -41,43 +44,41 @@ class SchoolPhotoController extends Controller
 
         $request->validate([
             'photos'   => ['required', 'array', 'min:1'],
-            'photos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:5120'], // 5MB limit
+            'photos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:5120'], 
         ]);
 
-        $savedPhotos = [];
+        $uploadedMedia = [];
 
         foreach ($request->file('photos') as $file) {
-            $path = $file->store("schools/{$school->id}/photos", 'public');
+            $media = $school->addMedia($file)
+                ->toMediaCollection('photos');
 
-            $photo = $school->photos()->create([
-                'path' => $path, // Make sure your DB column is 'path'
-            ]);
-
-            $savedPhotos[] = $photo;
+            $uploadedMedia[] = [
+                'id'  => $media->id,
+                'url' => $media->getUrl(),
+            ];
         }
 
         return response()->json([
             'message' => __('Photos uploaded successfully.'),
-            'photos' => $savedPhotos
+            'photos'  => $uploadedMedia
         ], 201);
     }
 
     /**
      * Delete a photo.
      */
-    public function destroy(SchoolPhoto $photo): JsonResponse
+    public function destroy(int $id): JsonResponse
     {
         $school = auth()->user()->adminSchool;
+        
+        $media = Media::findOrFail($id);
 
-        if (!$school || $photo->school_id !== $school->id) {
+        if (!$school || $media->model_id !== $school->id || $media->model_type !== get_class($school)) {
             return response()->json(['message' => 'Unauthorized.'], 403);
         }
 
-        if ($photo->path && Storage::disk('public')->exists($photo->path)) {
-            Storage::disk('public')->delete($photo->path);
-        }
-
-        $photo->delete();
+        $media->delete();
 
         return response()->json([
             'message' => __('Photo deleted successfully.')

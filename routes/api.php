@@ -18,6 +18,7 @@ Route::post('/register', [RegisteredUserController::class, 'store']);
 Route::post('/login', [AuthenticatedSessionController::class, 'store']);
 Route::get('/schools', [SchoolController::class, 'index']);
 Route::get('/schools/{school:slug}', [SchoolController::class, 'show']);
+Route::get('/schools/{school:slug}/photos', [SchoolController::class, 'photos']);
 
 // --- PROTECTED ROUTES (Requires Token) ---
 Route::middleware('auth:sanctum')->group(function () {
@@ -47,6 +48,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/reviews', [ReviewApprovalController::class, 'index']);
         Route::post('/reviews/{review}/approve', [ReviewApprovalController::class, 'approve']);
         Route::post('/reviews/{review}/reject', [ReviewApprovalController::class, 'reject']);
+        Route::post('/reviews/{review}/report', [ReviewReportController::class, 'store']);
+        Route::get('/published-reviews', [ReviewApprovalController::class, 'published']);
     });
 
     // --- SUPER ADMIN ACCESS ---
@@ -58,6 +61,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // School Management
         Route::apiResource('schools', SchoolManagementController::class);
+        Route::get('schools/{slug}', [SchoolManagementController::class, 'show'])->name('schools.show');
         Route::post('/schools/{school}/assign-admin', [SchoolManagementController::class, 'assignAdmin']);
+        Route::get('/school-admins', [SchoolManagementController::class, 'schoolAdmins']);
     });
 });

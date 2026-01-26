@@ -30,9 +30,6 @@ class AuthenticatedSessionController extends Controller
             return response()->json(['message' => 'Invalid email or password.'], 401);
         }
 
-        \Illuminate\Support\Facades\Auth::login($user);
-        $request->session()->regenerate();
-
         // Generate the token for the React Frontend to store
         $token = $user->createToken('auth_token')->plainTextToken;
 
@@ -48,10 +45,7 @@ class AuthenticatedSessionController extends Controller
      */
     public function destroy(Request $request)
     {
-        Auth::guard('web')->logout();
-
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        $request->user()->currentAccessToken()->delete();
 
         return response()->json(['message' => 'Logged out']);
     }

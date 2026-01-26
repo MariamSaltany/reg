@@ -14,47 +14,36 @@ class SchoolController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $q = trim((string) $request->query('q', ''));
-        $area = trim((string) $request->query('area', ''));
-        $category = trim((string) $request->query('category', ''));
-        $level = trim((string) $request->query('level', ''));
+        $schools = School::query()
+            ->with(['media']) 
+            ->when($request->filled('q'), function ($q) use ($request) {
+                $q->where('name', 'like', '%' . $request->q . '%');
+            })
+            ->when($request->filled('area'), fn($q) => $q->where('area', $request->area))
+            ->when($request->filled('category'), fn($q) => $q->where('category', $request->category))
+            ->when($request->filled('level'), fn($q) => $q->where('level', $request->level))
+            ->orderBy('name')
+            ->get()
+            ->map(fn($school) => [
+                'id'       => $school->id,
+                'name'     => $school->name,
+                'slug'     => $school->slug,
+                'area'     => $school->area,
+                'category' => $school->category,
+                'level'    => $school->level,
+                'logo'     => $school->logo, 
+            ]);
 
-        $query = School::query();
+        $filters = [
+            'areas'      => School::distinct()->orderBy('area')->pluck('area'),
+            'categories' => School::distinct()->orderBy('category')->pluck('category'),
+            'levels'     => School::distinct()->orderBy('level')->pluck('level'),
+        ];
 
-        if ($q !== '') {
-            $query->where('name', 'like', "%{$q}%");
-        }
-        if ($area !== '') {
-            $query->where('area', $area);
-        }
-        if ($category !== '') {
-            $query->where('category', $category);
-        }
-        if ($level !== '') {
-            $query->where('level', $level);
-        }
-
-        $schools = $query->orderBy('name')->get();
-
-        // Dropdown options
-        $areas = School::distinct()->orderBy('area')->pluck('area');
-        $categories = School::distinct()->orderBy('category')->pluck('category');
-        $levels = School::distinct()->orderBy('level')->pluck('level');
-
-        // ✅ RETURN JSON FOR REACT
         return response()->json([
             'schools' => $schools,
-            'filters' => [
-                'areas' => $areas,
-                'categories' => $categories,
-                'levels' => $levels
-            ],
-            'meta' => [
-                'query' => $q,
-                'current_area' => $area,
-                'current_category' => $category,
-                'current_level' => $level,
-            ]
+            'filters' => $filters,
+            'meta'    => $request->only(['q', 'area', 'category', 'level']),
         ]);
     }
 
@@ -63,24 +52,46 @@ class SchoolController extends Controller
      */
     public function show(School $school): JsonResponse
     {
-        // Load relationships and counts in one go for efficiency
-        $school->load(['photos']);
-
-        $approvedReviews = $school->reviews()
-            ->with('user:id,name') // Include user name for the review card
-            ->where('status', 'approved')
-            ->latest()
-            ->get();
-
-        $avg = $school->reviews()
-            ->where('status', 'approved')
-            ->avg('overall_rating');
-
-        // ✅ RETURN JSON FOR REACT
-        return response()->json([
-            'school' => $school,
-            'approvedReviews' => $approvedReviews,
-            'avgRating' => round((float)$avg, 1), // Format to 1 decimal place
+        $school->load([
+            'media', 
+            'reviews' => function ($query) {
+                $query->where('status', 'approved')
+                    ->with('user:id,name')
+                    ->latest();
+            }
         ]);
+
+        $avg = $school->reviews->avg('overall_rating');
+
+        return response()->json([
+            'school' => [
+                'id' => $school->id,
+                'name' => $school->name,
+                'logo' => $school->logo,
+                'details' => $school->makeHidden(['media']), 
+                'gallery' => $school->getMedia('photos')->map(fn($media) => [
+                    'id' => $media->id,
+                    'url' => $media->getUrl(),
+                    'thumb' => $media->getUrl('thumb'), 
+                ]),
+            ],
+            'approvedReviews' => $school->reviews,
+            'avgRating' => round((float)$avg, 1),
+        ]);
+    }
+
+    /**
+     * Get photos for a school
+     */
+    public function photos(School $school): JsonResponse
+    {
+        $photos = $school->getMedia('photos')->map(fn($media) => [
+            'id' => $media->id,
+            'url' => $media->getUrl(),
+            'thumb' => $media->getUrl('thumb'),
+            'name' => $media->file_name,
+        ]);
+
+        return response()->json(['photos' => $photos]);
     }
 }
