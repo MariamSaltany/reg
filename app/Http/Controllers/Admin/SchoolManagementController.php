@@ -96,11 +96,20 @@ class SchoolManagementController extends Controller
     public function update(Request $request, School $school): JsonResponse
     {
         $data = $request->validate([
-            'name'     => ['required', 'string', 'max:255'],
-            'area'     => ['required', 'string'],
-            'logo'     => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
-            'photos'   => ['nullable', 'array'],
-            'photos.*' => ['image', 'mimes:jpeg,png,jpg,webp', 'max:5120'],
+            'name'        => ['required', 'string', 'max:255'],
+            'area'        => ['required', 'string', 'max:255'],
+            'category'    => ['required', 'string', 'max:255'],
+            'level'       => ['required', 'string', 'max:255'],
+            'gender_type' => ['required', 'in:boys,girls,mixed'],
+            'email'       => ['nullable', 'email', 'max:255'],
+            'phone'       => ['nullable', 'string', 'max:20'],
+            'address'     => ['nullable', 'string', 'max:255'],
+            'president_name' => ['nullable', 'string', 'max:255'],
+            'fees_range'  => ['nullable', 'string', 'max:255'],
+            'curriculum'  => ['nullable', 'string', 'max:255'],
+            'logo'        => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
+            'photos'      => ['nullable', 'array'],
+            'photos.*'    => ['image', 'mimes:jpeg,png,jpg,webp', 'max:5120'],
         ]);
 
         if ($data['name'] !== $school->name) {
@@ -199,7 +208,18 @@ class SchoolManagementController extends Controller
      */
     public function schoolAdmins(): JsonResponse
     {
-        $admins = User::where('role', 'school_admin')->select('id', 'name', 'email')->get();
+        $admins = User::where('role', 'school_admin')
+            ->with('adminSchool:id,name')
+            ->select('id', 'name', 'email')
+            ->get()
+            ->map(function ($admin) {
+                return [
+                    'id' => $admin->id,
+                    'name' => $admin->name,
+                    'email' => $admin->email,
+                    'adminSchool' => $admin->adminSchool,
+                ];
+            });
 
         return response()->json(['admins' => $admins]);
     }
