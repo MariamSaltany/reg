@@ -5,7 +5,11 @@ namespace App\Http\Controllers\SchoolAdmin;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+<<<<<<< HEAD
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
+=======
+use Illuminate\Support\Facades\Storage;
+>>>>>>> 7ea6e2bd3bc0697fe84c021907c2b8bc7f7a4002
 
 class SchoolPhotoController extends Controller
 {
@@ -16,16 +20,23 @@ class SchoolPhotoController extends Controller
     {
         $school = auth()->user()->adminSchool;
 
-        if (!$school) {
+        if (! $school) {
             return response()->json(['message' => 'No school assigned.'], 403);
         }
 
+<<<<<<< HEAD
         $photos = $school->getMedia('photos')->map(fn($media) => [
             'id'   => $media->id,
             'url'  => $media->getUrl(),
             'thumb'=> $media->getUrl('thumb'), 
             'name' => $media->file_name,
             'size' => $media->human_readable_size,
+=======
+        $photos = $school->photos()->latest()->get();
+
+        return response()->json([
+            'photos' => $photos,
+>>>>>>> 7ea6e2bd3bc0697fe84c021907c2b8bc7f7a4002
         ]);
 
         return response()->json(['photos' => $photos]);
@@ -38,7 +49,7 @@ class SchoolPhotoController extends Controller
     {
         $school = auth()->user()->adminSchool;
 
-        if (!$school) {
+        if (! $school) {
             return response()->json(['message' => 'Unauthorized.'], 403);
         }
 
@@ -53,15 +64,27 @@ class SchoolPhotoController extends Controller
             $media = $school->addMedia($file)
                 ->toMediaCollection('photos');
 
+<<<<<<< HEAD
             $uploadedMedia[] = [
                 'id'  => $media->id,
                 'url' => $media->getUrl(),
             ];
+=======
+            $photo = $school->photos()->create([
+                'file_path' => $path,
+            ]);
+
+            $savedPhotos[] = $photo;
+>>>>>>> 7ea6e2bd3bc0697fe84c021907c2b8bc7f7a4002
         }
 
         return response()->json([
             'message' => __('Photos uploaded successfully.'),
+<<<<<<< HEAD
             'photos'  => $uploadedMedia
+=======
+            'photos'  => $savedPhotos,
+>>>>>>> 7ea6e2bd3bc0697fe84c021907c2b8bc7f7a4002
         ], 201);
     }
 
@@ -74,14 +97,26 @@ class SchoolPhotoController extends Controller
         
         $media = Media::findOrFail($id);
 
+<<<<<<< HEAD
         if (!$school || $media->model_id !== $school->id || $media->model_type !== get_class($school)) {
             return response()->json(['message' => 'Unauthorized.'], 403);
         }
 
         $media->delete();
+=======
+        if (! $school || $photo->school_id !== $school->id) {
+            return response()->json(['message' => 'Unauthorized.'], 403);
+        }
+
+        if ($photo->file_path && Storage::disk('public')->exists($photo->file_path)) {
+            Storage::disk('public')->delete($photo->file_path);
+        }
+
+        $photo->delete();
+>>>>>>> 7ea6e2bd3bc0697fe84c021907c2b8bc7f7a4002
 
         return response()->json([
-            'message' => __('Photo deleted successfully.')
+            'message' => __('Photo deleted successfully.'),
         ]);
     }
 }

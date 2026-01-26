@@ -52,6 +52,7 @@ class SchoolController extends Controller
      */
     public function show(School $school): JsonResponse
     {
+<<<<<<< HEAD
         $school->load([
             'media', 
             'reviews' => function ($query) {
@@ -76,6 +77,24 @@ class SchoolController extends Controller
                 ]),
             ],
             'approvedReviews' => $school->reviews,
+=======
+        // Load relationships
+        $school->load(['photos']);
+
+        // Return only safe fields for public display
+        $approvedReviews = $school->reviews()
+            ->where('status', 'approved')
+            ->select('id', 'school_id', 'overall_rating', 'comment', 'created_at')
+            ->latest()
+            ->get();
+
+        // Calculate average rating from approved reviews
+        $avg = $approvedReviews->avg('overall_rating');
+
+        return response()->json([
+            'school' => $school,
+            'approvedReviews' => $approvedReviews,
+>>>>>>> 7ea6e2bd3bc0697fe84c021907c2b8bc7f7a4002
             'avgRating' => round((float)$avg, 1),
         ]);
     }

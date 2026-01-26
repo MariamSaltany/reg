@@ -3,34 +3,32 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Auth\LoginRequest;
 use Illuminate\Http\Request;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Auth;
-use App\Models\User;
+use Illuminate\Support\Facades\Hash;
 
 class AuthenticatedSessionController extends Controller
 {
     /**
-     * Handle an incoming authentication request.
+     * Login (token-based for React)
      */
     public function store(Request $request)
     {
-        $user = \App\Models\User::where('email', $request->email)->first();
-
-        // This will write the result to storage/logs/laravel.log
-        \Illuminate\Support\Facades\Log::info('Login Attempt Details:', [
-            'typed_email' => $request->email,
-            'typed_password' => $request->password,
-            'db_password_hash' => $user ? substr($user->password, 0, 10) . '...' : 'USER NOT FOUND',
-            'match' => $user ? \Illuminate\Support\Facades\Hash::check($request->password, $user->password) : false,
+        $request->validate([
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string'],
         ]);
 
-        if (! $user || !\Illuminate\Support\Facades\Hash::check($request->password, $user->password)) {
+        $user = \App\Models\User::where('email', $request->email)->first();
+
+        if (! $user || ! Hash::check($request->password, $user->password)) {
             return response()->json(['message' => 'Invalid email or password.'], 401);
         }
 
+<<<<<<< HEAD
         // Generate the token for the React Frontend to store
+=======
+        // ✅ Token only (no session needed)
+>>>>>>> 7ea6e2bd3bc0697fe84c021907c2b8bc7f7a4002
         $token = $user->createToken('auth_token')->plainTextToken;
 
         return response()->json([
@@ -41,12 +39,23 @@ class AuthenticatedSessionController extends Controller
     }
 
     /**
-     * Destroy an authenticated session.
+     * Logout (token-based)
      */
     public function destroy(Request $request)
     {
+<<<<<<< HEAD
         $request->user()->currentAccessToken()->delete();
 
         return response()->json(['message' => 'Logged out']);
+=======
+        // ✅ Delete ONLY the token used in this request (Bearer token)
+        if ($request->user() && $request->user()->currentAccessToken()) {
+            $request->user()->currentAccessToken()->delete();
+        }
+
+        return response()->json([
+            'message' => 'Logged out successfully.',
+        ]);
+>>>>>>> 7ea6e2bd3bc0697fe84c021907c2b8bc7f7a4002
     }
 }
